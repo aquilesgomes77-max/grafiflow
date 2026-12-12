@@ -63,14 +63,14 @@ function getBadgeClass(s) {
   return 'badge-pendente';
 }
 
-function getStoreInitials(name = 'GF') {
+function getStoreInitials(name = 'OR') {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return 'GF';
+  if (!parts.length) return 'OR';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-function renderBrandLogo(elementId, logoUrl, storeName = 'GrafiFlow') {
+function renderBrandLogo(elementId, logoUrl, storeName = 'Orbia') {
   const el = document.getElementById(elementId);
   if (!el) return;
   if (logoUrl) {
