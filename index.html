@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GrafiFlow — Plataforma SaaS para Comerciantes</title>
+  <title>GrafiFlow — Gestão Inteligente para Delivery e Comércio</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -11,18 +11,20 @@
   <!-- TELA DE LOGIN / CADASTRO SAAS -->
   <div id="authScreen" class="auth-wrapper">
     <div class="auth-card">
-      <div class="brand center-brand">
-        <div class="brand-logo">GF</div>
+      <div class="brand auth-brand">
+        <div class="brand-badge">GF</div>
         <div>
           <h1>GrafiFlow</h1>
-          <span>Plataforma para Comerciantes Virtuais</span>
+          <span>Plataforma SaaS de Gestão &amp; Delivery</span>
         </div>
       </div>
 
-      <p class="auth-desc">Entre na sua conta ou crie uma loja gratuita para gerenciar agendamentos, catálogo e finanças.</p>
+      <p class="auth-desc">
+        Entre no seu painel ou crie uma conta gratuita para gerenciar pedidos, catálogo, financeiro e seu link exclusivo de vendas.
+      </p>
 
       <form id="authForm" class="auth-form">
-        <input type="text" id="authStoreName" placeholder="Nome da sua Loja (apenas para cadastro)" />
+        <input type="text" id="authStoreName" placeholder="Nome da sua Loja (apenas para novo cadastro)" />
         <input type="email" id="authEmail" placeholder="Seu e-mail" required />
         <input type="password" id="authPassword" placeholder="Sua senha (mínimo 6 caracteres)" minlength="6" required />
         <div class="auth-buttons">
@@ -41,24 +43,31 @@
     </div>
   </div>
 
-  <!-- PORTAL PÚBLICO ISOLADO (QUANDO O CLIENTE ABRE O LINK) -->
+  <!-- PORTAL PÚBLICO ISOLADO (LINK DO CLIENTE) -->
   <div id="publicPortalScreen" class="auth-wrapper hidden">
     <div class="auth-card public-card">
-      <div class="brand">
-        <div id="publicStoreLogo" class="brand-logo">GF</div>
+      <div class="public-header">
+        <div id="publicStoreLogo" class="store-avatar-ring public-avatar">GF</div>
         <div>
+          <span class="pill-online"><i class="dot-green"></i> Pedido Online Aberto</span>
           <h1 id="publicStoreName">Carregando loja...</h1>
-          <span id="publicStoreNicho">Atendimento Online</span>
+          <p id="publicStoreNicho" class="public-nicho">Atendimento Rápido</p>
         </div>
       </div>
 
       <form id="publicOrderForm" class="auth-form">
+        <label class="field-label" for="pubClientName">Seus dados para entrega / contato</label>
         <input type="text" id="pubClientName" placeholder="Seu nome completo" required />
         <input type="text" id="pubClientPhone" placeholder="Seu WhatsApp (ex: 92999998888)" required />
+
+        <label class="field-label" for="pubServiceSelect">Escolha o item ou serviço</label>
         <select id="pubServiceSelect" required></select>
+
+        <label class="field-label" for="pubOrderDate">Data e horário desejado</label>
         <input type="datetime-local" id="pubOrderDate" required />
-        <input type="text" id="pubNotes" placeholder="Observações (detalhes, entrega, medidas)" />
-        <button type="submit" class="btn-primary">Confirmar Solicitação</button>
+
+        <input type="text" id="pubNotes" placeholder="Observações (endereço, ponto da carne, troco, detalhes)" />
+        <button type="submit" class="btn-primary btn-lg">Confirmar Pedido Agora</button>
       </form>
       <p id="publicFeedback" class="auth-feedback"></p>
     </div>
@@ -66,233 +75,426 @@
 
   <!-- PAINEL PRINCIPAL DO COMERCIANTE -->
   <div id="appContainer" class="app-container hidden">
+    <!-- BARRA LATERAL -->
     <aside class="sidebar">
-      <div>
-        <div class="brand">
-          <div id="brandLogo" class="brand-logo">GF</div>
+      <div class="sidebar-top">
+        <div class="brand sidebar-brand">
+          <div class="brand-badge">GF</div>
           <div>
-            <h1 id="brandTitle">GrafiFlow</h1>
-            <span>Nuvem Sincronizada</span>
+            <h1>Grafi<span>Flow</span></h1>
+            <span>Gestão Comercial</span>
           </div>
         </div>
 
         <nav class="nav-menu">
-          <button type="button" class="nav-btn active" data-tab="dashboard">📊 Visão Geral</button>
-          <button type="button" class="nav-btn" data-tab="agendamentos">📅 Agendamentos & Pedidos</button>
-          <button type="button" class="nav-btn" data-tab="catalogo">🛍️ Catálogo & Serviços</button>
-          <button type="button" class="nav-btn" data-tab="financeiro">💰 Financeiro</button>
-          <button type="button" class="nav-btn" data-tab="portal">🔗 Link do Cliente</button>
+          <button type="button" class="nav-btn active" data-tab="dashboard">
+            <span class="nav-icon">🏠</span>
+            <span>Início</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="agendamentos">
+            <span class="nav-icon">🛒</span>
+            <span>Pedidos &amp; Vendas</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="catalogo">
+            <span class="nav-icon">📦</span>
+            <span>Produtos &amp; Catálogo</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="financeiro">
+            <span class="nav-icon">💲</span>
+            <span>Financeiro</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="portal">
+            <span class="nav-icon">🔗</span>
+            <span>Link do Cliente</span>
+          </button>
+          <button type="button" class="nav-btn" data-tab="configuracoes">
+            <span class="nav-icon">⚙️</span>
+            <span>Configurações</span>
+          </button>
+          <button type="button" class="nav-btn nav-logout" id="btnLogout">
+            <span class="nav-icon">🚪</span>
+            <span>Sair do Sistema</span>
+          </button>
         </nav>
       </div>
 
-      <div class="sidebar-footer">
-        <label for="storeNameInput">Nome da sua Loja:</label>
-        <input type="text" id="storeNameInput" placeholder="Ex: Hamburgueria Brutus" />
-
-        <label for="nichoSelect">Segmento:</label>
-        <select id="nichoSelect">
-          <option value="Gráfica Rápida">Gráfica Rápida</option>
-          <option value="Delivery">Delivery</option>
-          <option value="Serviços / Agenda">Serviços / Agenda</option>
-          <option value="Loja Virtual">Loja Virtual</option>
-        </select>
-
-        <label for="storeLogoFile">Logo / Foto da Loja:</label>
-        <div class="logo-upload-row">
-          <div id="storeLogoPreview" class="logo-mini-preview">GF</div>
-          <input type="file" id="storeLogoFile" accept="image/*" />
+      <div class="sidebar-bottom">
+        <div class="promo-card">
+          <div class="promo-crown">👑</div>
+          <strong>GrafiFlow Pro</strong>
+          <p>Seu delivery sempre à frente!</p>
+          <button type="button" class="btn-promo" id="btnSidebarCopyLink">Copiar Link Loja</button>
         </div>
-
-        <button type="button" class="btn-primary btn-full" id="btnSaveStoreSettings">💾 Salvar Dados da Loja</button>
-        <button type="button" class="btn-secondary btn-full" id="btnLogout">Sair da Conta</button>
+        <span class="version-tag">Versão 2.0.0</span>
       </div>
     </aside>
 
-    <main class="main-content">
+    <!-- ÁREA PRINCIPAL -->
+    <div class="main-wrapper">
+      <!-- TOPBAR -->
       <header class="topbar">
-        <div>
-          <h2 id="pageTitle">Visão Geral</h2>
-          <p id="storeSubtitle">Painel operacional</p>
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="btnMobileMenu" aria-label="Menu">☰</button>
+          <div class="store-selector-pill" id="topStorePill" title="Ir para configurações da loja">
+            <span class="pill-shop-icon">🏪</span>
+            <strong id="topbarStoreName">Minha Loja</strong>
+            <span class="pill-chevron">⌄</span>
+          </div>
         </div>
-        <div class="topbar-actions">
-          <button type="button" class="btn-secondary" id="btnRefreshData">🔄 Atualizar</button>
-          <button type="button" class="btn-secondary" id="btnCopyClientLink">📋 Copiar Link Cliente</button>
-          <button type="button" class="btn-primary" id="btnQuickNew">+ Novo Agendamento</button>
+
+        <div class="topbar-right">
+          <div class="status-pill">
+            <span class="dot-green"></span>
+            <span>Loja Online</span>
+          </div>
+          <div class="meta-pill">
+            <span>📅</span>
+            <span id="liveDateText">--/--/----</span>
+          </div>
+          <div class="meta-pill">
+            <span>🕒</span>
+            <span id="liveClockText">--:--</span>
+          </div>
+          <button type="button" class="icon-circle-btn" id="btnRefreshData" title="Sincronizar dados">🔄</button>
+          <div id="topbarAvatar" class="topbar-avatar" title="Perfil da Loja">GF</div>
         </div>
       </header>
 
-      <div id="toastBanner" class="toast hidden"></div>
+      <main class="main-content">
+        <div id="toastBanner" class="toast hidden"></div>
 
-      <!-- ABA 1: DASHBOARD -->
-      <section id="tab-dashboard" class="tab-section active">
-        <div class="cards-grid">
-          <div class="card">
-            <span class="card-label">Agendamentos Ativos</span>
-            <strong class="card-value" id="dashActiveOrders">0</strong>
-            <small>Pendentes ou em produção</small>
-          </div>
-          <div class="card">
-            <span class="card-label">Entradas (Receitas)</span>
-            <strong class="card-value text-green" id="dashIncome">R$ 0,00</strong>
-            <small>Pedidos concluídos + extras</small>
-          </div>
-          <div class="card">
-            <span class="card-label">Saídas (Despesas)</span>
-            <strong class="card-value text-red" id="dashExpense">R$ 0,00</strong>
-            <small>Custos e insumos lançados</small>
-          </div>
-          <div class="card highlight">
-            <span class="card-label">Saldo Líquido</span>
-            <strong class="card-value" id="dashBalance">R$ 0,00</strong>
-            <small>Resultado atual do caixa</small>
-          </div>
-        </div>
+        <!-- ABA 1: INÍCIO (DASHBOARD EXECUTIVO) -->
+        <section id="tab-dashboard" class="tab-section active">
+          <!-- BANNER DE BOAS-VINDAS -->
+          <div class="welcome-banner">
+            <div class="welcome-left">
+              <div id="heroStoreLogo" class="store-avatar-ring">GF</div>
+              <div>
+                <span class="welcome-kicker">Bem-vindo(a),</span>
+                <h2 id="heroStoreName">Sua Loja!</h2>
+                <p id="heroStoreSubtitle">Gerencie seu negócio de forma simples e eficiente.</p>
+              </div>
+            </div>
 
-        <div class="panel">
-          <h3>Próximos Agendamentos / Pedidos</h3>
-          <div class="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>Serviço / Produto</th>
-                  <th>Data e Hora</th>
-                  <th>Valor</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="dashRecentTable"></tbody>
-            </table>
+            <div class="welcome-tip-card">
+              <div class="tip-icon">📈</div>
+              <p>Grandes conquistas começam com uma boa gestão!</p>
+            </div>
           </div>
-        </div>
-      </section>
 
-      <!-- ABA 2: AGENDAMENTOS & PEDIDOS -->
-      <section id="tab-agendamentos" class="tab-section">
-        <div class="panel">
-          <h3>Cadastrar Novo Agendamento ou Pedido</h3>
-          <form id="orderForm" class="form-grid">
-            <input type="text" id="clientName" placeholder="Nome do cliente" required />
-            <input type="text" id="clientPhone" placeholder="WhatsApp (ex: 92999998888)" />
-            <select id="quickCatalogSelect">
-              <option value="">-- Escolher do catálogo (opcional) --</option>
-            </select>
-            <input type="text" id="serviceDesc" placeholder="Descrição do serviço/produto" required />
-            <input type="datetime-local" id="orderDate" required />
-            <input type="number" id="orderPrice" step="0.01" min="0" placeholder="Valor (R$)" required />
-            <button type="submit" class="btn-primary">Salvar Agendamento</button>
-          </form>
-        </div>
+          <!-- 4 CARDS KPI COM MICRO-GRÁFICOS -->
+          <div class="kpi-grid">
+            <div class="kpi-card kpi-blue">
+              <div class="kpi-top">
+                <div class="kpi-icon-box blue">🛒</div>
+                <div class="kpi-info">
+                  <span>Vendas Hoje</span>
+                  <strong id="kpiTodaySales">R$ 0,00</strong>
+                </div>
+              </div>
+              <div class="kpi-bottom">
+                <span class="kpi-trend blue" id="kpiTodayCount">↑ 0 pedidos hoje</span>
+                <svg class="sparkline" viewBox="0 0 100 32" preserveAspectRatio="none">
+                  <path d="M2 26 Q 22 24, 34 15 T 66 18 T 98 6" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
 
-        <div class="panel">
-          <div class="panel-header">
-            <h3>Fila de Atendimento e Entregas</h3>
-            <select id="filterStatus">
-              <option value="all">Todos os status</option>
-              <option value="Pendente">Pendente</option>
-              <option value="Em andamento">Em andamento</option>
-              <option value="Concluído">Concluído</option>
-            </select>
+            <div class="kpi-card kpi-green">
+              <div class="kpi-top">
+                <div class="kpi-icon-box green">💳</div>
+                <div class="kpi-info">
+                  <span>Faturamento Total</span>
+                  <strong id="kpiTotalIncome">R$ 0,00</strong>
+                </div>
+              </div>
+              <div class="kpi-bottom">
+                <span class="kpi-trend green" id="kpiNetBalance">Saldo: R$ 0,00</span>
+                <svg class="sparkline" viewBox="0 0 100 32" preserveAspectRatio="none">
+                  <path d="M2 28 Q 20 16, 38 22 T 70 12 T 98 5" fill="none" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
+
+            <div class="kpi-card kpi-purple">
+              <div class="kpi-top">
+                <div class="kpi-icon-box purple">👥</div>
+                <div class="kpi-info">
+                  <span>Clientes Ativos</span>
+                  <strong id="kpiClientsCount">0</strong>
+                </div>
+              </div>
+              <div class="kpi-bottom">
+                <span class="kpi-trend purple" id="kpiActiveOrders">0 em andamento</span>
+                <svg class="sparkline" viewBox="0 0 100 32" preserveAspectRatio="none">
+                  <path d="M2 27 Q 25 26, 45 14 T 75 16 T 98 7" fill="none" stroke="#a855f7" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
+
+            <div class="kpi-card kpi-orange">
+              <div class="kpi-top">
+                <div class="kpi-icon-box orange">📦</div>
+                <div class="kpi-info">
+                  <span>Itens no Catálogo</span>
+                  <strong id="kpiCatalogCount">0</strong>
+                </div>
+              </div>
+              <div class="kpi-bottom">
+                <span class="kpi-trend orange">Prontos para venda</span>
+                <svg class="sparkline" viewBox="0 0 100 32" preserveAspectRatio="none">
+                  <path d="M2 26 Q 24 14, 46 21 T 76 11 T 98 6" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
           </div>
-          <div class="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>Descrição</th>
-                  <th>Data/Hora</th>
-                  <th>Valor</th>
-                  <th>Status</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody id="ordersTableBody"></tbody>
-            </table>
+
+          <!-- LINHA DO MEIO: DESEMPENHO FINANCEIRO + ACESSO RÁPIDO -->
+          <div class="mid-grid">
+            <div class="glass-panel chart-panel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <span class="panel-badge-icon blue">📊</span>
+                  <h3>Desempenho Financeiro</h3>
+                </div>
+                <div class="period-switch">
+                  <button type="button" class="period-btn active" data-days="7">7 dias</button>
+                  <button type="button" class="period-btn" data-days="30">30 dias</button>
+                  <button type="button" class="period-btn" data-days="90">90 dias</button>
+                </div>
+              </div>
+              <div id="financeChartContainer" class="svg-chart-box"></div>
+            </div>
+
+            <div class="glass-panel quick-panel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <span class="panel-badge-icon cyan">⚡</span>
+                  <h3>Acesso Rápido</h3>
+                </div>
+              </div>
+              <div class="quick-grid">
+                <button type="button" class="quick-tile blue" data-goto="agendamentos" data-focus="clientName">
+                  <span class="tile-icon">🛒</span>
+                  <span>Nova Venda</span>
+                </button>
+                <button type="button" class="quick-tile green" data-goto="catalogo" data-focus="catItemName">
+                  <span class="tile-icon">📦</span>
+                  <span>Cadastrar Produto</span>
+                </button>
+                <button type="button" class="quick-tile purple" id="btnTileCopyPortal">
+                  <span class="tile-icon">🔗</span>
+                  <span>Link Cliente</span>
+                </button>
+                <button type="button" class="quick-tile cyan" data-goto="financeiro" data-focus="finDesc">
+                  <span class="tile-icon">💵</span>
+                  <span>Lançar Caixa</span>
+                </button>
+                <button type="button" class="quick-tile indigo" data-goto="configuracoes" data-focus="storeNameInput">
+                  <span class="tile-icon">🖼️</span>
+                  <span>Logo da Loja</span>
+                </button>
+                <button type="button" class="quick-tile orange" data-goto="financeiro">
+                  <span class="tile-icon">📑</span>
+                  <span>Extrato</span>
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
 
-      <!-- ABA 3: CATÁLOGO & SERVIÇOS -->
-      <section id="tab-catalogo" class="tab-section">
-        <div class="panel">
-          <h3>Adicionar Item ao Catálogo da Loja</h3>
-          <form id="catalogForm" class="form-grid">
-            <input type="text" id="catItemName" placeholder="Nome (Ex: Banner 100x70cm / Combo)" required />
-            <input type="text" id="catItemDuration" placeholder="Prazo/Duração (Ex: 24h, 40 min)" />
-            <input type="number" id="catItemPrice" step="0.01" min="0" placeholder="Preço (R$)" required />
-            <button type="submit" class="btn-primary">Adicionar ao Catálogo</button>
-          </form>
-        </div>
+          <!-- LINHA INFERIOR: STATUS DOS PEDIDOS + ÚLTIMAS MOVIMENTAÇÕES + SISTEMA ONLINE -->
+          <div class="bottom-grid">
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <span class="panel-badge-icon blue">🥧</span>
+                  <h3>Pedidos por Status</h3>
+                </div>
+              </div>
+              <div id="statusDonutBox" class="donut-layout"></div>
+            </div>
 
-        <div class="panel">
-          <h3>Itens Ativos no Catálogo</h3>
-          <div class="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Produto / Serviço</th>
-                  <th>Prazo / Duração</th>
-                  <th>Preço</th>
-                  <th>Ação</th>
-                </tr>
-              </thead>
-              <tbody id="catalogTableBody"></tbody>
-            </table>
+            <div class="glass-panel">
+              <div class="panel-head">
+                <div class="panel-title-wrap">
+                  <span class="panel-badge-icon cyan">🕒</span>
+                  <h3>Últimas Movimentações</h3>
+                </div>
+                <button type="button" class="text-link-btn" data-goto="financeiro">Ver todas →</button>
+              </div>
+              <div id="recentActivityList" class="activity-list"></div>
+            </div>
+
+            <div class="system-online-card">
+              <div class="online-check-circle">✓</div>
+              <h3>Sistema Online</h3>
+              <p>Nuvem Supabase sincronizada e funcionando perfeitamente!</p>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- ABA 4: FINANCEIRO -->
-      <section id="tab-financeiro" class="tab-section">
-        <div class="panel">
-          <h3>Lançar Movimentação Financeira Manual</h3>
-          <form id="financeForm" class="form-grid">
-            <input type="text" id="finDesc" placeholder="Descrição (Ex: Compra de papel, Taxa entrega)" required />
-            <select id="finType">
-              <option value="entrada">Entrada (+)</option>
-              <option value="saida">Saída (-)</option>
-            </select>
-            <input type="number" id="finAmount" step="0.01" min="0.01" placeholder="Valor (R$)" required />
-            <button type="submit" class="btn-primary">Registrar Lançamento</button>
-          </form>
-        </div>
-
-        <div class="panel">
-          <h3>Extrato Completo (Entradas e Saídas)</h3>
-          <div class="table-wrapper">
-            <table>
-              <thead>
-                <tr>
-                  <th>Data</th>
-                  <th>Descrição</th>
-                  <th>Origem</th>
-                  <th>Tipo</th>
-                  <th>Valor</th>
-                  <th>Ação</th>
-                </tr>
-              </thead>
-              <tbody id="financeTableBody"></tbody>
-            </table>
+        <!-- ABA 2: PEDIDOS & VENDAS -->
+        <section id="tab-agendamentos" class="tab-section">
+          <div class="glass-panel">
+            <h3>Novo Pedido / Agendamento</h3>
+            <form id="orderForm" class="form-grid">
+              <input type="text" id="clientName" placeholder="Nome do cliente" required />
+              <input type="text" id="clientPhone" placeholder="WhatsApp (ex: 92999998888)" />
+              <select id="quickCatalogSelect">
+                <option value="">-- Escolher do catálogo (opcional) --</option>
+              </select>
+              <input type="text" id="serviceDesc" placeholder="Descrição do pedido / serviço" required />
+              <input type="datetime-local" id="orderDate" required />
+              <input type="number" id="orderPrice" step="0.01" min="0" placeholder="Valor (R$)" required />
+              <button type="submit" class="btn-primary">Salvar Pedido</button>
+            </form>
           </div>
-        </div>
-      </section>
 
-      <!-- ABA 5: LINK DO CLIENTE -->
-      <section id="tab-portal" class="tab-section">
-        <div class="panel">
-          <h3>Link Público Exclusivo da sua Loja</h3>
-          <p class="panel-subtitle">
-            Envie este link no WhatsApp ou Instagram. Quando o cliente abrir, verá apenas a tela de pedido da sua loja e a solicitação cairá direto no seu painel na nuvem.
-          </p>
-
-          <div class="link-box">
-            <input type="text" id="clientPortalUrl" readonly />
-            <button type="button" class="btn-secondary" id="btnCopyPortalBox">Copiar Link</button>
-            <a id="btnOpenPortalTab" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary link-btn">Abrir Link</a>
+          <div class="glass-panel">
+            <div class="panel-head">
+              <h3>Fila de Atendimento e Entregas</h3>
+              <select id="filterStatus">
+                <option value="all">Todos os status</option>
+                <option value="Pendente">Pendente</option>
+                <option value="Em andamento">Em andamento</option>
+                <option value="Concluído">Concluído</option>
+              </select>
+            </div>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Cliente</th>
+                    <th>Descrição</th>
+                    <th>Data/Hora</th>
+                    <th>Valor</th>
+                    <th>Status</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="ordersTableBody"></tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      </section>
-    </main>
+        </section>
+
+        <!-- ABA 3: PRODUTOS & CATÁLOGO -->
+        <section id="tab-catalogo" class="tab-section">
+          <div class="glass-panel">
+            <h3>Adicionar Produto ou Serviço ao Catálogo</h3>
+            <form id="catalogForm" class="form-grid">
+              <input type="text" id="catItemName" placeholder="Nome (Ex: Combo Brutus / Banner)" required />
+              <input type="text" id="catItemDuration" placeholder="Prazo/Preparo (Ex: 35 min)" />
+              <input type="number" id="catItemPrice" step="0.01" min="0" placeholder="Preço (R$)" required />
+              <button type="submit" class="btn-primary">Adicionar Item</button>
+            </form>
+          </div>
+
+          <div class="glass-panel">
+            <h3>Cardápio / Catálogo Ativo</h3>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Produto / Serviço</th>
+                    <th>Prazo / Preparo</th>
+                    <th>Preço</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="catalogTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA 4: FINANCEIRO -->
+        <section id="tab-financeiro" class="tab-section">
+          <div class="glass-panel">
+            <h3>Lançar Movimentação Financeira</h3>
+            <form id="financeForm" class="form-grid">
+              <input type="text" id="finDesc" placeholder="Descrição (Ex: Compra de insumos, Taxa entrega)" required />
+              <select id="finType">
+                <option value="entrada">Entrada (+)</option>
+                <option value="saida">Saída (-)</option>
+              </select>
+              <input type="number" id="finAmount" step="0.01" min="0.01" placeholder="Valor (R$)" required />
+              <button type="submit" class="btn-primary">Registrar Lançamento</button>
+            </form>
+          </div>
+
+          <div class="glass-panel">
+            <h3>Extrato Completo</h3>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Descrição</th>
+                    <th>Origem</th>
+                    <th>Tipo</th>
+                    <th>Valor</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="financeTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA 5: LINK DO CLIENTE -->
+        <section id="tab-portal" class="tab-section">
+          <div class="glass-panel">
+            <h3>Link Público Exclusivo da sua Loja</h3>
+            <p class="panel-subtitle">
+              Compartilhe este link no WhatsApp ou Instagram. O cliente visualiza a logo da sua loja, escolhe o item do catálogo e o pedido cai direto na sua fila.
+            </p>
+            <div class="link-box">
+              <input type="text" id="clientPortalUrl" readonly />
+              <button type="button" class="btn-secondary" id="btnCopyPortalBox">📋 Copiar Link</button>
+              <a id="btnOpenPortalTab" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary link-btn">Abrir Portal</a>
+            </div>
+          </div>
+        </section>
+
+        <!-- ABA 6: CONFIGURAÇÕES DA LOJA -->
+        <section id="tab-configuracoes" class="tab-section">
+          <div class="glass-panel settings-panel">
+            <h3>Identidade Visual e Dados da Loja</h3>
+            <p class="panel-subtitle">
+              Personalize o nome, o segmento e a foto/logo que aparecem no seu painel e na tela do cliente.
+            </p>
+
+            <div class="settings-grid">
+              <div class="logo-editor-box">
+                <div id="settingsLogoPreview" class="store-avatar-ring large-avatar">GF</div>
+                <label class="btn-secondary upload-label" for="storeLogoFile">
+                  📷 Escolher Foto / Logo
+                </label>
+                <input type="file" id="storeLogoFile" accept="image/*" class="hidden-file-input" />
+                <small>PNG, JPG ou WEBP (máx. 2 MB)</small>
+              </div>
+
+              <div class="settings-fields">
+                <label class="field-label" for="storeNameInput">Nome da Loja</label>
+                <input type="text" id="storeNameInput" placeholder="Ex: Hamburgueria Brutus" />
+
+                <label class="field-label" for="nichoSelect">Segmento de Atuação</label>
+                <select id="nichoSelect">
+                  <option value="Delivery">Delivery</option>
+                  <option value="Gráfica Rápida">Gráfica Rápida</option>
+                  <option value="Serviços / Agenda">Serviços / Agenda</option>
+                  <option value="Loja Virtual">Loja Virtual</option>
+                </select>
+
+                <button type="button" class="btn-primary" id="btnSaveStoreSettings">💾 Salvar Alterações da Loja</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
   </div>
 
   <script src="script.js"></script>

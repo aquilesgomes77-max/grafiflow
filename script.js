@@ -7,6 +7,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let currentUser = null;
 let currentStore = null;
 let pendingLogoFile = null;
+let selectedChartDays = 7;
 let catalog = [];
 let orders = [];
 let transactions = [];
@@ -46,16 +47,83 @@ function getBadgeClass(s) {
   return 'badge-pendente';
 }
 
+function getStoreInitials(name = 'GF') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'GF';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
 function renderBrandLogo(elementId, logoUrl, storeName = 'GrafiFlow') {
   const el = document.getElementById(elementId);
   if (!el) return;
-
   if (logoUrl) {
     el.innerHTML = `<img src="${logoUrl}" alt="Logo de ${storeName}" />`;
   } else {
-    el.textContent = 'GF';
+    el.textContent = getStoreInitials(storeName);
   }
 }
+
+function syncAllStoreVisuals() {
+  if (!currentStore) return;
+  const { name, nicho, logo_url } = currentStore;
+  document.getElementById('topbarStoreName').textContent = name;
+  document.getElementById('heroStoreName').textContent = `${name}!`;
+  document.getElementById('heroStoreSubtitle').textContent = `Operação ${nicho} — Gerencie seu negócio de forma simples e eficiente.`;
+  document.getElementById('storeNameInput').value = name;
+  document.getElementById('nichoSelect').value = nicho;
+
+  renderBrandLogo('heroStoreLogo', logo_url, name);
+  renderBrandLogo('topbarAvatar', logo_url, name);
+  renderBrandLogo('settingsLogoPreview', logo_url, name);
+}
+
+// RELÓGIO E DATA AO VIVO NA TOPBAR
+function startLiveClock() {
+  const days = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const update = () => {
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const min = String(now.getMinutes()).padStart(2, '0');
+    const dateEl = document.getElementById('liveDateText');
+    const clockEl = document.getElementById('liveClockText');
+    if (dateEl) dateEl.textContent = `${dd}/${mm}/${yyyy} - ${days[now.getDay()]}`;
+    if (clockEl) clockEl.textContent = `${hh}:${min}`;
+  };
+  update();
+  setInterval(update, 15000);
+}
+
+// NAVEGAÇÃO ENTRE ABAS
+function switchTab(tabName, focusId = null) {
+  document.querySelectorAll('.nav-btn[data-tab]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.tab-section').forEach((s) => {
+    s.classList.toggle('active', s.id === `tab-${tabName}`);
+  });
+  document.querySelector('.sidebar')?.classList.remove('open');
+
+  if (focusId) {
+    setTimeout(() => document.getElementById(focusId)?.focus(), 60);
+  }
+}
+
+document.querySelectorAll('.nav-btn[data-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+});
+
+document.querySelectorAll('[data-goto]').forEach((el) => {
+  el.addEventListener('click', () => switchTab(el.dataset.goto, el.dataset.focus || null));
+});
+
+document.getElementById('topStorePill')?.addEventListener('click', () => switchTab('configuracoes'));
+document.getElementById('btnMobileMenu')?.addEventListener('click', () => {
+  document.querySelector('.sidebar')?.classList.toggle('open');
+});
 
 // LOGIN EMAIL/SENHA
 document.getElementById('authForm').addEventListener('submit', async (e) => {
@@ -65,13 +133,11 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
   const feedback = document.getElementById('authFeedback');
 
   feedback.textContent = 'Entrando...';
-
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error) {
     feedback.textContent = `Erro ao entrar: ${error.message}`;
     return;
   }
-
   currentUser = data.user;
   await loadMerchantWorkspace();
 });
@@ -80,7 +146,7 @@ document.getElementById('authForm').addEventListener('submit', async (e) => {
 document.getElementById('btnRegister').addEventListener('click', async () => {
   const email = document.getElementById('authEmail').value.trim();
   const password = document.getElementById('authPassword').value;
-  const storeName = document.getElementById('authStoreName').value.trim() || 'Minha Loja Virtual';
+  const storeName = document.getElementById('authStoreName').value.trim() || 'Minha Loja Delivery';
   const feedback = document.getElementById('authFeedback');
 
   if (!email || password.length < 6) {
@@ -89,7 +155,6 @@ document.getElementById('btnRegister').addEventListener('click', async () => {
   }
 
   feedback.textContent = 'Criando conta e loja...';
-
   const { data, error } = await sb.auth.signUp({ email, password });
   if (error) {
     feedback.textContent = `Erro no cadastro: ${error.message}`;
@@ -104,22 +169,15 @@ document.getElementById('btnRegister').addEventListener('click', async () => {
 });
 
 // LOGIN GOOGLE
-const btnGoogle = document.getElementById('btnGoogleLogin');
-if (btnGoogle) {
-  btnGoogle.addEventListener('click', async () => {
-    const feedback = document.getElementById('authFeedback');
-    feedback.textContent = 'Redirecionando para o Google...';
-
-    const { error } = await sb.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin }
-    });
-
-    if (error) {
-      feedback.textContent = `Erro no Google: ${error.message}`;
-    }
+document.getElementById('btnGoogleLogin')?.addEventListener('click', async () => {
+  const feedback = document.getElementById('authFeedback');
+  feedback.textContent = 'Redirecionando para o Google...';
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin }
   });
-}
+  if (error) feedback.textContent = `Erro no Google: ${error.message}`;
+});
 
 document.getElementById('btnLogout').addEventListener('click', async () => {
   await sb.auth.signOut();
@@ -179,12 +237,6 @@ async function loadMerchantWorkspace() {
       stores = created ? [created] : [];
     }
 
-    if (!stores.length) {
-      feedback.textContent = 'Não foi possível criar a loja.';
-      showScreen('authScreen');
-      return;
-    }
-
     currentStore = stores[0];
     pendingLogoFile = null;
     const fileInput = document.getElementById('storeLogoFile');
@@ -192,13 +244,7 @@ async function loadMerchantWorkspace() {
 
     showScreen('appContainer');
     feedback.textContent = '';
-
-    document.getElementById('brandTitle').textContent = currentStore.name;
-    document.getElementById('storeNameInput').value = currentStore.name;
-    document.getElementById('nichoSelect').value = currentStore.nicho;
-    document.getElementById('storeSubtitle').textContent = `Painel operacional — ${currentStore.nicho}`;
-    renderBrandLogo('brandLogo', currentStore.logo_url, currentStore.name);
-    renderBrandLogo('storeLogoPreview', currentStore.logo_url, currentStore.name);
+    syncAllStoreVisuals();
 
     const baseUrl = window.location.href.split('?')[0];
     const portalLink = `${baseUrl}?loja=${currentStore.id}&portal=cliente`;
@@ -228,25 +274,22 @@ async function refreshAllData() {
   renderAll();
 }
 
-// Pré-visualização local ao escolher foto/logo
+// UPLOAD E PRÉ-VISUALIZAÇÃO DA LOGO
 document.getElementById('storeLogoFile').addEventListener('change', (e) => {
   const file = e.target.files?.[0];
   if (!file) {
     pendingLogoFile = null;
-    renderBrandLogo('storeLogoPreview', currentStore?.logo_url, currentStore?.name);
+    renderBrandLogo('settingsLogoPreview', currentStore?.logo_url, currentStore?.name);
     return;
   }
-
   if (file.size > 2 * 1024 * 1024) {
     showToast('Escolha uma imagem de até 2 MB.');
     e.target.value = '';
     pendingLogoFile = null;
     return;
   }
-
   pendingLogoFile = file;
-  const localPreviewUrl = URL.createObjectURL(file);
-  renderBrandLogo('storeLogoPreview', localPreviewUrl, currentStore?.name || 'Loja');
+  renderBrandLogo('settingsLogoPreview', URL.createObjectURL(file), currentStore?.name || 'Loja');
 });
 
 async function uploadStoreLogo(file, storeId) {
@@ -256,15 +299,9 @@ async function uploadStoreLogo(file, storeId) {
 
   const { error: uploadError } = await sb.storage
     .from(LOGO_BUCKET)
-    .upload(filePath, file, {
-      cacheControl: '3600',
-      upsert: true
-    });
+    .upload(filePath, file, { cacheControl: '3600', upsert: true });
 
-  if (uploadError) {
-    throw new Error(`Falha ao enviar logo: ${uploadError.message}`);
-  }
-
+  if (uploadError) throw new Error(`Falha ao enviar logo: ${uploadError.message}`);
   const { data } = sb.storage.from(LOGO_BUCKET).getPublicUrl(filePath);
   return data.publicUrl;
 }
@@ -295,18 +332,14 @@ document.getElementById('btnSaveStoreSettings').addEventListener('click', async 
     currentStore.logo_url = newLogoUrl;
     pendingLogoFile = null;
     document.getElementById('storeLogoFile').value = '';
-
-    document.getElementById('brandTitle').textContent = newName;
-    document.getElementById('storeSubtitle').textContent = `Painel operacional — ${newNicho}`;
-    renderBrandLogo('brandLogo', newLogoUrl, newName);
-    renderBrandLogo('storeLogoPreview', newLogoUrl, newName);
-
-    showToast('Configurações e logo da loja salvos!');
+    syncAllStoreVisuals();
+    showToast('Identidade visual e dados da loja atualizados!');
   } catch (err) {
     showToast(err.message || 'Erro ao salvar configurações.');
   }
 });
 
+// PORTAL PÚBLICO DO CLIENTE
 async function initPublicPortal(storeId) {
   showScreen('publicPortalScreen');
   const { data: store } = await sb.from('stores').select('*').eq('id', storeId).single();
@@ -343,45 +376,39 @@ async function initPublicPortal(storeId) {
     });
 
     document.getElementById('publicFeedback').textContent = error
-      ? 'Erro ao enviar solicitação.'
-      : 'Solicitação enviada com sucesso!';
+      ? 'Erro ao enviar pedido.'
+      : 'Pedido enviado com sucesso! Em breve a loja confirmará no seu WhatsApp.';
     if (!error) e.target.reset();
   });
 }
 
-document.querySelectorAll('.nav-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const tabName = btn.dataset.tab;
-    document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b === btn));
-    document.querySelectorAll('.tab-section').forEach((s) => s.classList.toggle('active', s.id === `tab-${tabName}`));
-    const titles = {
-      dashboard: 'Visão Geral',
-      agendamentos: 'Agendamentos & Pedidos',
-      catalogo: 'Catálogo & Serviços',
-      financeiro: 'Controle Financeiro',
-      portal: 'Link do Cliente'
-    };
-    document.getElementById('pageTitle').textContent = titles[tabName];
-  });
-});
-
-document.getElementById('btnQuickNew').addEventListener('click', () => {
-  document.querySelector('[data-tab="agendamentos"]').click();
-  document.getElementById('clientName').focus();
-});
-
+// AÇÕES RÁPIDAS & CÓPIA DE LINK
 document.getElementById('btnRefreshData').addEventListener('click', async () => {
   await refreshAllData();
-  showToast('Dados sincronizados!');
+  showToast('Dados sincronizados com a nuvem!');
 });
 
 async function copyPortalLink() {
-  await navigator.clipboard.writeText(document.getElementById('clientPortalUrl').value);
-  showToast('Link copiado!');
+  const url = document.getElementById('clientPortalUrl').value;
+  if (!url) return;
+  await navigator.clipboard.writeText(url);
+  showToast('Link público da loja copiado!');
 }
-document.getElementById('btnCopyClientLink').addEventListener('click', copyPortalLink);
-document.getElementById('btnCopyPortalBox').addEventListener('click', copyPortalLink);
 
+document.getElementById('btnCopyPortalBox').addEventListener('click', copyPortalLink);
+document.getElementById('btnSidebarCopyLink').addEventListener('click', copyPortalLink);
+document.getElementById('btnTileCopyPortal').addEventListener('click', copyPortalLink);
+
+// PERÍODO DO GRÁFICO
+document.querySelectorAll('.period-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.period-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    selectedChartDays = Number(btn.dataset.days) || 7;
+    renderFinanceChart();
+  });
+});
+
+// CATÁLOGO
 function renderCatalogSelect() {
   const sel = document.getElementById('quickCatalogSelect');
   sel.innerHTML =
@@ -406,7 +433,7 @@ document.getElementById('catalogForm').addEventListener('submit', async (e) => {
   });
   e.target.reset();
   await refreshAllData();
-  showToast('Item salvo no catálogo!');
+  showToast('Item adicionado ao catálogo!');
 });
 
 window.deleteCatalogItem = async function (id) {
@@ -414,6 +441,7 @@ window.deleteCatalogItem = async function (id) {
   await refreshAllData();
 };
 
+// PEDIDOS
 document.getElementById('orderForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!currentStore) return;
@@ -429,7 +457,7 @@ document.getElementById('orderForm').addEventListener('submit', async (e) => {
   });
   e.target.reset();
   await refreshAllData();
-  showToast('Agendamento salvo!');
+  showToast('Pedido registrado na fila!');
 });
 
 window.updateOrderStatus = async function (id, newStatus) {
@@ -446,11 +474,11 @@ window.updateOrderStatus = async function (id, newStatus) {
     await sb.from('transactions').insert({
       store_id: currentStore.id,
       description: `Pedido: ${order.service} (${order.client})`,
-      origin: 'Agendamento',
+      origin: 'Pedido',
       type: 'entrada',
       amount: order.price
     });
-    showToast(`Concluído e ${formatBRL(order.price)} lançado no Financeiro!`);
+    showToast(`Concluído e ${formatBRL(order.price)} lançado no Caixa!`);
   }
   await refreshAllData();
 };
@@ -465,8 +493,8 @@ window.sendWhatsAppReceipt = async function (id) {
   if (!order || !currentStore) return;
   const message =
     `*${currentStore.name}*\n` +
-    `Olá, ${order.client}! Resumo do seu atendimento:\n\n` +
-    `• *Serviço/Pedido:* ${order.service}\n` +
+    `Olá, ${order.client}! Resumo do seu pedido:\n\n` +
+    `• *Item:* ${order.service}\n` +
     `• *Data/Hora:* ${formatDateTime(order.order_date)}\n` +
     `• *Status:* ${order.status}\n` +
     `• *Valor:* ${formatBRL(order.price)}`;
@@ -482,6 +510,7 @@ window.sendWhatsAppReceipt = async function (id) {
   window.open(waUrl, '_blank', 'noopener,noreferrer');
 };
 
+// FINANCEIRO
 document.getElementById('financeForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!currentStore) return;
@@ -494,7 +523,7 @@ document.getElementById('financeForm').addEventListener('submit', async (e) => {
   });
   e.target.reset();
   await refreshAllData();
-  showToast('Lançamento registrado!');
+  showToast('Movimentação registrada!');
 });
 
 window.deleteTransaction = async function (id) {
@@ -504,35 +533,203 @@ window.deleteTransaction = async function (id) {
 
 document.getElementById('filterStatus').addEventListener('change', renderOrders);
 
+// RENDERIZAÇÃO GERAL E GRÁFICOS SVG
 function renderAll() {
-  renderDashboard();
+  renderDashboardKPIs();
+  renderFinanceChart();
+  renderStatusDonut();
+  renderRecentActivities();
   renderOrders();
   renderCatalog();
   renderFinance();
 }
 
-function renderDashboard() {
-  const activeCount = orders.filter((o) => o.status !== 'Concluído').length;
+function renderDashboardKPIs() {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayOrders = orders.filter((o) => String(o.order_date || o.created_at || '').startsWith(todayStr));
+  const todayTotal = todayOrders.reduce((acc, o) => acc + Number(o.price || 0), 0);
+
   const income = transactions.filter((t) => t.type === 'entrada').reduce((a, t) => a + Number(t.amount), 0);
   const expense = transactions.filter((t) => t.type === 'saida').reduce((a, t) => a + Number(t.amount), 0);
+  const uniqueClients = new Set(orders.map((o) => (o.phone || o.client || '').trim().toLowerCase()).filter(Boolean)).size;
+  const activeOrders = orders.filter((o) => o.status !== 'Concluído').length;
 
-  document.getElementById('dashActiveOrders').textContent = activeCount;
-  document.getElementById('dashIncome').textContent = formatBRL(income);
-  document.getElementById('dashExpense').textContent = formatBRL(expense);
-  document.getElementById('dashBalance').textContent = formatBRL(income - expense);
+  document.getElementById('kpiTodaySales').textContent = formatBRL(todayTotal);
+  document.getElementById('kpiTodayCount').textContent = `↑ ${todayOrders.length} pedido(s) hoje`;
+  document.getElementById('kpiTotalIncome').textContent = formatBRL(income);
+  document.getElementById('kpiNetBalance').textContent = `Saldo: ${formatBRL(income - expense)}`;
+  document.getElementById('kpiClientsCount').textContent = uniqueClients;
+  document.getElementById('kpiActiveOrders').textContent = `${activeOrders} em aberto`;
+  document.getElementById('kpiCatalogCount').textContent = catalog.length;
+}
 
-  const tbody = document.getElementById('dashRecentTable');
-  const recent = orders.slice(0, 5);
-  tbody.innerHTML = recent.length
-    ? recent.map((o) => `
-      <tr>
-        <td>${o.client}</td>
-        <td>${o.service}</td>
-        <td>${formatDateTime(o.order_date)}</td>
-        <td>${formatBRL(o.price)}</td>
-        <td><span class="badge ${getBadgeClass(o.status)}">${o.status}</span></td>
-      </tr>`).join('')
-    : '<tr><td colspan="5">Nenhum agendamento cadastrado ainda.</td></tr>';
+function renderFinanceChart() {
+  const container = document.getElementById('financeChartContainer');
+  if (!container) return;
+
+  const buckets = 7;
+  const stepDays = Math.max(1, Math.floor(selectedChartDays / buckets));
+  const now = new Date();
+  const points = [];
+
+  for (let i = buckets - 1; i >= 0; i--) {
+    const end = new Date(now);
+    end.setDate(now.getDate() - i * stepDays);
+    end.setHours(23, 59, 59, 999);
+
+    const start = new Date(end);
+    start.setDate(end.getDate() - (stepDays - 1));
+    start.setHours(0, 0, 0, 0);
+
+    const txSum = transactions
+      .filter((t) => t.type === 'entrada')
+      .filter((t) => {
+        const d = new Date(t.tx_date || t.created_at);
+        return !Number.isNaN(d.getTime()) && d >= start && d <= end;
+      })
+      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+
+    const ordSum = orders
+      .filter((o) => {
+        const d = new Date(o.order_date || o.created_at);
+        return !Number.isNaN(d.getTime()) && d >= start && d <= end;
+      })
+      .reduce((acc, o) => acc + Number(o.price || 0), 0);
+
+    const dd = String(end.getDate()).padStart(2, '0');
+    const mm = String(end.getMonth() + 1).padStart(2, '0');
+    points.push({ label: `${dd}/${mm}`, value: Math.max(txSum, ordSum) });
+  }
+
+  const maxVal = Math.max(...points.map((p) => p.value), 100);
+  const w = 620;
+  const h = 210;
+  const padL = 56;
+  const padR = 24;
+  const padT = 26;
+  const padB = 34;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  const coords = points.map((p, idx) => {
+    const x = padL + (idx / (points.length - 1)) * plotW;
+    const y = padT + plotH - (p.value / maxVal) * plotH;
+    return { ...p, x, y };
+  });
+
+  const linePath = coords.map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+  const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+  const last = coords[coords.length - 1];
+
+  const gridLines = [0, 0.5, 1].map((ratio) => {
+    const y = padT + plotH - ratio * plotH;
+    const val = formatBRL(maxVal * ratio).replace(',00', '');
+    return `
+      <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="rgba(148,163,184,0.16)" stroke-dasharray="4 4"/>
+      <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="10">${val}</text>
+    `;
+  }).join('');
+
+  const dotsAndLabels = coords.map((c) => `
+    <circle cx="${c.x}" cy="${c.y}" r="4.5" fill="#38bdf8" stroke="#081329" stroke-width="2"/>
+    <text x="${c.x}" y="${h - 10}" text-anchor="middle" fill="#94a3b8" font-size="10">${c.label}</text>
+  `).join('');
+
+  container.innerHTML = `
+    <svg viewBox="0 0 ${w} ${h}" width="100%" height="215">
+      <defs>
+        <linearGradient id="areaBlue" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1d7dfa" stop-opacity="0.45"/>
+          <stop offset="100%" stop-color="#1d7dfa" stop-opacity="0.02"/>
+        </linearGradient>
+      </defs>
+      ${gridLines}
+      <path d="${areaPath}" fill="url(#areaBlue)"/>
+      <path d="${linePath}" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      ${dotsAndLabels}
+      <rect x="${Math.min(last.x - 45, w - 105)}" y="${Math.max(last.y - 26, 4)}" width="94" height="20" rx="10" fill="#09152b" stroke="#38bdf8"/>
+      <text x="${Math.min(last.x + 2, w - 58)}" y="${Math.max(last.y - 13, 17)}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700">${formatBRL(last.value)}</text>
+    </svg>
+  `;
+}
+
+function renderStatusDonut() {
+  const box = document.getElementById('statusDonutBox');
+  if (!box) return;
+
+  const pendente = orders.filter((o) => o.status === 'Pendente').length;
+  const andamento = orders.filter((o) => o.status === 'Em andamento').length;
+  const concluido = orders.filter((o) => o.status === 'Concluído').length;
+  const total = pendente + andamento + concluido;
+
+  const segments = [
+    { label: 'Concluídos', count: concluido, color: '#22c55e' },
+    { label: 'Em andamento', count: andamento, color: '#38bdf8' },
+    { label: 'Pendentes', count: pendente, color: '#f97316' }
+  ];
+
+  const r = 46;
+  const circ = 2 * Math.PI * r;
+  let offset = 0;
+
+  const arcs = total > 0
+    ? segments.map((s) => {
+        const dash = (s.count / total) * circ;
+        const arc = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${s.color}" stroke-width="14" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-offset}"/>`;
+        offset += dash;
+        return arc;
+      }).join('')
+    : `<circle cx="60" cy="60" r="${r}" fill="none" stroke="#1e3a6e" stroke-width="14"/>`;
+
+  box.innerHTML = `
+    <svg width="124" height="124" viewBox="0 0 120 120">
+      <g transform="rotate(-90 60 60)">${arcs}</g>
+      <text x="60" y="56" text-anchor="middle" fill="#94a3b8" font-size="10">Pedidos</text>
+      <text x="60" y="73" text-anchor="middle" fill="#fff" font-size="16" font-weight="800">${total}</text>
+    </svg>
+    <div class="donut-legend">
+      ${segments.map((s) => {
+        const pct = total > 0 ? Math.round((s.count / total) * 100) : 0;
+        return `
+          <div class="legend-row">
+            <span class="legend-left"><i class="legend-dot" style="background:${s.color}"></i>${s.label}</span>
+            <strong>${pct}%</strong>
+          </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderRecentActivities() {
+  const list = document.getElementById('recentActivityList');
+  if (!list) return;
+
+  const recentTx = transactions.slice(0, 3);
+  if (recentTx.length) {
+    list.innerHTML = recentTx.map((t) => `
+      <div class="activity-item">
+        <div class="activity-left">
+          <span class="activity-badge ${t.type === 'entrada' ? 'in' : 'out'}">${t.type === 'entrada' ? '🛒' : '💸'}</span>
+          <span class="activity-title">${t.description} — ${formatBRL(t.amount)}</span>
+        </div>
+        <span class="activity-time">${formatDateTime(t.tx_date)}</span>
+      </div>
+    `).join('');
+    return;
+  }
+
+  const recentOrders = orders.slice(0, 3);
+  list.innerHTML = recentOrders.length
+    ? recentOrders.map((o) => `
+        <div class="activity-item">
+          <div class="activity-left">
+            <span class="activity-badge in">📦</span>
+            <span class="activity-title">${o.client}: ${o.service} — ${formatBRL(o.price)}</span>
+          </div>
+          <span class="activity-time">${formatDateTime(o.order_date)}</span>
+        </div>
+      `).join('')
+    : '<p class="panel-subtitle">Nenhuma movimentação recente ainda.</p>';
 }
 
 function renderOrders() {
@@ -560,7 +757,7 @@ function renderOrders() {
           <button class="btn-sm btn-del" onclick="deleteOrder('${o.id}')">Excluir</button>
         </td>
       </tr>`).join('')
-    : '<tr><td colspan="6">Nenhum registro encontrado.</td></tr>';
+    : '<tr><td colspan="6">Nenhum pedido encontrado.</td></tr>';
 }
 
 function renderCatalog() {
@@ -593,6 +790,7 @@ function renderFinance() {
 
 // INICIALIZAÇÃO
 (async function initApp() {
+  startLiveClock();
   try {
     if (isPublicPortal) {
       await initPublicPortal(urlParams.get('loja'));
