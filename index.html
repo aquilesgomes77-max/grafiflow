@@ -29,6 +29,13 @@
           <button type="submit" id="btnLogin" class="btn-primary">Entrar no Painel</button>
           <button type="button" id="btnRegister" class="btn-secondary">Criar Nova Conta</button>
         </div>
+
+        <div class="auth-divider"><span>ou</span></div>
+
+        <button type="button" id="btnGoogleLogin" class="btn-google">
+          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" width="18" height="18" />
+          Continuar com Google
+        </button>
       </form>
       <p id="authFeedback" class="auth-feedback"></p>
     </div>
@@ -38,7 +45,7 @@
   <div id="publicPortalScreen" class="auth-wrapper hidden">
     <div class="auth-card public-card">
       <div class="brand">
-        <div class="brand-logo">GF</div>
+        <div id="publicStoreLogo" class="brand-logo">GF</div>
         <div>
           <h1 id="publicStoreName">Carregando loja...</h1>
           <span id="publicStoreNicho">Atendimento Online</span>
@@ -62,7 +69,7 @@
     <aside class="sidebar">
       <div>
         <div class="brand">
-          <div class="brand-logo">GF</div>
+          <div id="brandLogo" class="brand-logo">GF</div>
           <div>
             <h1 id="brandTitle">GrafiFlow</h1>
             <span>Nuvem Sincronizada</span>
@@ -70,17 +77,17 @@
         </div>
 
         <nav class="nav-menu">
-          <button class="nav-btn active" data-tab="dashboard">📊 Visão Geral</button>
-          <button class="nav-btn" data-tab="agendamentos">📅 Agendamentos & Pedidos</button>
-          <button class="nav-btn" data-tab="catalogo">🛍️ Catálogo & Serviços</button>
-          <button class="nav-btn" data-tab="financeiro">💰 Financeiro</button>
-          <button class="nav-btn" data-tab="portal">🔗 Link do Cliente</button>
+          <button type="button" class="nav-btn active" data-tab="dashboard">📊 Visão Geral</button>
+          <button type="button" class="nav-btn" data-tab="agendamentos">📅 Agendamentos & Pedidos</button>
+          <button type="button" class="nav-btn" data-tab="catalogo">🛍️ Catálogo & Serviços</button>
+          <button type="button" class="nav-btn" data-tab="financeiro">💰 Financeiro</button>
+          <button type="button" class="nav-btn" data-tab="portal">🔗 Link do Cliente</button>
         </nav>
       </div>
 
       <div class="sidebar-footer">
         <label for="storeNameInput">Nome da sua Loja:</label>
-        <input type="text" id="storeNameInput" placeholder="Ex: Gráfica Express" />
+        <input type="text" id="storeNameInput" placeholder="Ex: Hamburgueria Brutus" />
 
         <label for="nichoSelect">Segmento:</label>
         <select id="nichoSelect">
@@ -89,6 +96,12 @@
           <option value="Serviços / Agenda">Serviços / Agenda</option>
           <option value="Loja Virtual">Loja Virtual</option>
         </select>
+
+        <label for="storeLogoFile">Logo / Foto da Loja:</label>
+        <div class="logo-upload-row">
+          <div id="storeLogoPreview" class="logo-mini-preview">GF</div>
+          <input type="file" id="storeLogoFile" accept="image/*" />
+        </div>
 
         <button type="button" class="btn-primary btn-full" id="btnSaveStoreSettings">💾 Salvar Dados da Loja</button>
         <button type="button" class="btn-secondary btn-full" id="btnLogout">Sair da Conta</button>
@@ -102,9 +115,9 @@
           <p id="storeSubtitle">Painel operacional</p>
         </div>
         <div class="topbar-actions">
-          <button class="btn-secondary" id="btnRefreshData">🔄 Atualizar</button>
-          <button class="btn-secondary" id="btnCopyClientLink">📋 Copiar Link Cliente</button>
-          <button class="btn-primary" id="btnQuickNew">+ Novo Agendamento</button>
+          <button type="button" class="btn-secondary" id="btnRefreshData">🔄 Atualizar</button>
+          <button type="button" class="btn-secondary" id="btnCopyClientLink">📋 Copiar Link Cliente</button>
+          <button type="button" class="btn-primary" id="btnQuickNew">+ Novo Agendamento</button>
         </div>
       </header>
 
@@ -275,7 +288,7 @@
           <div class="link-box">
             <input type="text" id="clientPortalUrl" readonly />
             <button type="button" class="btn-secondary" id="btnCopyPortalBox">Copiar Link</button>
-            <a id="btnOpenPortalTab" href="#" target="_blank" class="btn-primary link-btn">Abrir Link</a>
+            <a id="btnOpenPortalTab" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary link-btn">Abrir Link</a>
           </div>
         </div>
       </section>
