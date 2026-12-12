@@ -12,8 +12,24 @@ let catalog = [];
 let orders = [];
 let transactions = [];
 
-const urlParams = new URLSearchParams(window.location.search);
-const isPublicPortal = urlParams.get('portal') === 'cliente' && urlParams.get('loja');
+function getUrlParams() {
+  const searchParams = new URLSearchParams(window.location.search || '');
+  if (searchParams.get('portal') === 'cliente' && searchParams.get('loja')) {
+    return searchParams;
+  }
+
+  const rawHash = (window.location.hash || '').replace(/^#/, '');
+  const cleanHash = rawHash.startsWith('?') ? rawHash.slice(1) : rawHash;
+  const hashParams = new URLSearchParams(cleanHash);
+  if (hashParams.get('portal') === 'cliente' && hashParams.get('loja')) {
+    return hashParams;
+  }
+
+  return searchParams;
+}
+
+const urlParams = getUrlParams();
+const isPublicPortal = urlParams.get('portal') === 'cliente' && Boolean(urlParams.get('loja'));
 
 function showScreen(screenId) {
   ['authScreen', 'publicPortalScreen', 'appContainer'].forEach((id) => {
@@ -174,7 +190,7 @@ document.getElementById('btnGoogleLogin')?.addEventListener('click', async () =>
   feedback.textContent = 'Redirecionando para o Google...';
   const { error } = await sb.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: window.location.origin }
+    options: { redirectTo: `${window.location.origin}${window.location.pathname}` }
   });
   if (error) feedback.textContent = `Erro no Google: ${error.message}`;
 });
@@ -246,7 +262,7 @@ async function loadMerchantWorkspace() {
     feedback.textContent = '';
     syncAllStoreVisuals();
 
-    const baseUrl = window.location.href.split('?')[0];
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
     const portalLink = `${baseUrl}?loja=${currentStore.id}&portal=cliente`;
     document.getElementById('clientPortalUrl').value = portalLink;
     document.getElementById('btnOpenPortalTab').href = portalLink;
@@ -342,8 +358,8 @@ document.getElementById('btnSaveStoreSettings').addEventListener('click', async 
 // PORTAL PÚBLICO DO CLIENTE
 async function initPublicPortal(storeId) {
   showScreen('publicPortalScreen');
-  const { data: store } = await sb.from('stores').select('*').eq('id', storeId).single();
-  if (!store) {
+  const { data: store, error: storeError } = await sb.from('stores').select('*').eq('id', storeId).single();
+  if (storeError || !store) {
     document.getElementById('publicStoreName').textContent = 'Loja não encontrada';
     return;
   }
@@ -358,7 +374,8 @@ async function initPublicPortal(storeId) {
     ? items.map((i) => `<option value="${i.id}" data-name="${i.name}" data-price="${i.price}">${i.name} — ${formatBRL(i.price)}</option>`).join('')
     : '<option value="" data-name="Atendimento Geral" data-price="0">Atendimento Geral (A combinar)</option>';
 
-  document.getElementById('publicOrderForm').addEventListener('submit', async (e) => {
+  const form = document.getElementById('publicOrderForm');
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const opt = select.options[select.selectedIndex];
     const notes = document.getElementById('pubNotes').value.trim();
@@ -376,9 +393,9 @@ async function initPublicPortal(storeId) {
     });
 
     document.getElementById('publicFeedback').textContent = error
-      ? 'Erro ao enviar pedido.'
+      ? `Erro ao enviar pedido: ${error.message}`
       : 'Pedido enviado com sucesso! Em breve a loja confirmará no seu WhatsApp.';
-    if (!error) e.target.reset();
+    if (!error) form.reset();
   });
 }
 
@@ -806,6 +823,7 @@ function renderFinance() {
     }
 
     sb.auth.onAuthStateChange(async (event, authSession) => {
+      if (isPublicPortal) return;
       if (event === 'SIGNED_IN' && authSession?.user && !currentStore) {
         currentUser = authSession.user;
         await loadMerchantWorkspace();
