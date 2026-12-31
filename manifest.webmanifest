@@ -1,0 +1,38 @@
+{
+  "background_color": "#060e1f",
+  "description": "Gestão para pequenos negócios: pedidos pelo link do cliente, catálogo, vendas e finanças em um painel.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "/api/icon?nome=icon-192",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "/api/icon?nome=icon-512",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "192x192",
+      "src": "/api/icon?nome=icon-maskable-192",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "/api/icon?nome=icon-maskable-512",
+      "type": "image/png"
+    }
+  ],
+  "lang": "pt-BR",
+  "name": "Orbia — Gestão para Delivery e Comércio",
+  "orientation": "portrait",
+  "scope": "/",
+  "short_name": "Orbia",
+  "start_url": "/",
+  "theme_color": "#060e1f"
+}
