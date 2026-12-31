@@ -51,6 +51,19 @@ function formatBRL(v) {
   return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
+// Escapa texto de dados (cliente, loja, catálogo...) antes de ir para innerHTML/atributos.
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+// Só aceita URLs de imagem http(s)/blob/data:image (logo da loja e pré-visualização).
+function safeImageUrl(url) {
+  const value = String(url || '').trim();
+  return /^(https?:|blob:|data:image\/)/i.test(value) ? value : '';
+}
+
 function formatDateTime(iso) {
   if (!iso) return '-';
   const d = new Date(iso);
@@ -73,8 +86,9 @@ function getStoreInitials(name = 'OR') {
 function renderBrandLogo(elementId, logoUrl, storeName = 'Orbia') {
   const el = document.getElementById(elementId);
   if (!el) return;
-  if (logoUrl) {
-    el.innerHTML = `<img src="${logoUrl}" alt="Logo de ${storeName}" />`;
+  const safeLogo = safeImageUrl(logoUrl);
+  if (safeLogo) {
+    el.innerHTML = `<img src="${escapeHtml(safeLogo)}" alt="Logo de ${escapeHtml(storeName)}" />`;
   } else {
     el.textContent = getStoreInitials(storeName);
   }
@@ -358,7 +372,7 @@ document.getElementById('btnSaveStoreSettings').addEventListener('click', async 
 // PORTAL PÚBLICO DO CLIENTE
 async function initPublicPortal(storeId) {
   showScreen('publicPortalScreen');
-  const { data: store, error: storeError } = await sb.from('stores').select('*').eq('id', storeId).single();
+  const { data: store, error: storeError } = await sb.from('stores').select('id,name,nicho,logo_url').eq('id', storeId).single();
   if (storeError || !store) {
     document.getElementById('publicStoreName').textContent = 'Loja não encontrada';
     return;
@@ -368,23 +382,30 @@ async function initPublicPortal(storeId) {
   document.getElementById('publicStoreNicho').textContent = store.nicho;
   renderBrandLogo('publicStoreLogo', store.logo_url, store.name);
 
-  const { data: items } = await sb.from('catalog_items').select('*').eq('store_id', storeId);
+  const { data: items } = await sb.from('catalog_items').select('id,name,price').eq('store_id', storeId);
   const select = document.getElementById('pubServiceSelect');
   select.innerHTML = (items || []).length
-    ? items.map((i) => `<option value="${i.id}" data-name="${i.name}" data-price="${i.price}">${i.name} — ${formatBRL(i.price)}</option>`).join('')
+    ? items.map((i) => `<option value="${escapeHtml(i.id)}" data-name="${escapeHtml(i.name)}" data-price="${escapeHtml(i.price)}">${escapeHtml(i.name)} — ${formatBRL(i.price)}</option>`).join('')
     : '<option value="" data-name="Atendimento Geral" data-price="0">Atendimento Geral (A combinar)</option>';
 
   const form = document.getElementById('publicOrderForm');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const opt = select.options[select.selectedIndex];
+    const clientName = document.getElementById('pubClientName').value.trim();
+    const clientPhone = document.getElementById('pubClientPhone').value.replace(/\D/g, '');
     const notes = document.getElementById('pubNotes').value.trim();
+    if (clientName.length > 120 || clientPhone.length > 15 || notes.length > 500) {
+      document.getElementById('publicFeedback').textContent =
+        'Confira os dados: nome até 120 caracteres, WhatsApp até 15 dígitos e observações até 500 caracteres.';
+      return;
+    }
     const serviceLabel = notes ? `${opt.dataset.name} — Obs: ${notes}` : opt.dataset.name;
 
     const { error } = await sb.from('orders').insert({
       store_id: storeId,
-      client: document.getElementById('pubClientName').value.trim(),
-      phone: document.getElementById('pubClientPhone').value.replace(/\D/g, ''),
+      client: clientName,
+      phone: clientPhone,
       service: serviceLabel,
       order_date: document.getElementById('pubOrderDate').value,
       price: parseFloat(opt.dataset.price) || 0,
@@ -430,7 +451,7 @@ function renderCatalogSelect() {
   const sel = document.getElementById('quickCatalogSelect');
   sel.innerHTML =
     '<option value="">-- Digitar manualmente / Escolher do catálogo --</option>' +
-    catalog.map((i) => `<option value="${i.id}">${i.name} (${formatBRL(i.price)})</option>`).join('');
+    catalog.map((i) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)} (${formatBRL(i.price)})</option>`).join('');
 }
 
 document.getElementById('quickCatalogSelect').addEventListener('change', (e) => {
@@ -549,6 +570,23 @@ window.deleteTransaction = async function (id) {
 };
 
 document.getElementById('filterStatus').addEventListener('change', renderOrders);
+
+// Ações das tabelas via delegação (sem onclick/onchange inline: CSP sem 'unsafe-inline').
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const { action, id } = btn.dataset;
+  if (action === 'order-whatsapp') window.sendWhatsAppReceipt(id);
+  else if (action === 'order-done') window.updateOrderStatus(id, 'Concluído');
+  else if (action === 'order-delete') window.deleteOrder(id);
+  else if (action === 'catalog-delete') window.deleteCatalogItem(id);
+  else if (action === 'tx-delete') window.deleteTransaction(id);
+});
+
+document.addEventListener('change', (e) => {
+  const sel = e.target.closest('select[data-action="order-status"]');
+  if (sel) window.updateOrderStatus(sel.dataset.id, sel.value);
+});
 
 // RENDERIZAÇÃO GERAL E GRÁFICOS SVG
 function renderAll() {
@@ -680,9 +718,9 @@ function renderStatusDonut() {
   const total = pendente + andamento + concluido;
 
   const segments = [
-    { label: 'Concluídos', count: concluido, color: '#22c55e' },
-    { label: 'Em andamento', count: andamento, color: '#38bdf8' },
-    { label: 'Pendentes', count: pendente, color: '#f97316' }
+    { label: 'Concluídos', count: concluido, color: '#22c55e', dotClass: 'legend-dot-green' },
+    { label: 'Em andamento', count: andamento, color: '#38bdf8', dotClass: 'legend-dot-blue' },
+    { label: 'Pendentes', count: pendente, color: '#f97316', dotClass: 'legend-dot-orange' }
   ];
 
   const r = 46;
@@ -709,7 +747,7 @@ function renderStatusDonut() {
         const pct = total > 0 ? Math.round((s.count / total) * 100) : 0;
         return `
           <div class="legend-row">
-            <span class="legend-left"><i class="legend-dot" style="background:${s.color}"></i>${s.label}</span>
+            <span class="legend-left"><i class="legend-dot ${s.dotClass}"></i>${escapeHtml(s.label)}</span>
             <strong>${pct}%</strong>
           </div>`;
       }).join('')}
@@ -727,9 +765,9 @@ function renderRecentActivities() {
       <div class="activity-item">
         <div class="activity-left">
           <span class="activity-badge ${t.type === 'entrada' ? 'in' : 'out'}">${t.type === 'entrada' ? '🛒' : '💸'}</span>
-          <span class="activity-title">${t.description} — ${formatBRL(t.amount)}</span>
+          <span class="activity-title">${escapeHtml(t.description)} — ${formatBRL(t.amount)}</span>
         </div>
-        <span class="activity-time">${formatDateTime(t.tx_date)}</span>
+        <span class="activity-time">${escapeHtml(formatDateTime(t.tx_date))}</span>
       </div>
     `).join('');
     return;
@@ -741,9 +779,9 @@ function renderRecentActivities() {
         <div class="activity-item">
           <div class="activity-left">
             <span class="activity-badge in">📦</span>
-            <span class="activity-title">${o.client}: ${o.service} — ${formatBRL(o.price)}</span>
+            <span class="activity-title">${escapeHtml(o.client)}: ${escapeHtml(o.service)} — ${formatBRL(o.price)}</span>
           </div>
-          <span class="activity-time">${formatDateTime(o.order_date)}</span>
+          <span class="activity-time">${escapeHtml(formatDateTime(o.order_date))}</span>
         </div>
       `).join('')
     : '<p class="panel-subtitle">Nenhuma movimentação recente ainda.</p>';
@@ -757,21 +795,21 @@ function renderOrders() {
   tbody.innerHTML = filtered.length
     ? filtered.map((o) => `
       <tr>
-        <td>${o.client}${o.origin === 'Link do Cliente' ? ' <small>(Portal)</small>' : ''}</td>
-        <td>${o.service}</td>
-        <td>${formatDateTime(o.order_date)}</td>
+        <td>${escapeHtml(o.client)}${o.origin === 'Link do Cliente' ? ' <small>(Portal)</small>' : ''}</td>
+        <td>${escapeHtml(o.service)}</td>
+        <td>${escapeHtml(formatDateTime(o.order_date))}</td>
         <td>${formatBRL(o.price)}</td>
         <td>
-          <select onchange="updateOrderStatus('${o.id}', this.value)">
+          <select data-action="order-status" data-id="${escapeHtml(o.id)}">
             <option value="Pendente" ${o.status === 'Pendente' ? 'selected' : ''}>Pendente</option>
             <option value="Em andamento" ${o.status === 'Em andamento' ? 'selected' : ''}>Em andamento</option>
             <option value="Concluído" ${o.status === 'Concluído' ? 'selected' : ''}>Concluído</option>
           </select>
         </td>
         <td>
-          <button class="btn-sm btn-wpp" onclick="sendWhatsAppReceipt('${o.id}')">WhatsApp</button>
-          ${o.status !== 'Concluído' ? `<button class="btn-sm btn-done" onclick="updateOrderStatus('${o.id}', 'Concluído')">Concluir</button>` : ''}
-          <button class="btn-sm btn-del" onclick="deleteOrder('${o.id}')">Excluir</button>
+          <button class="btn-sm btn-wpp" data-action="order-whatsapp" data-id="${escapeHtml(o.id)}">WhatsApp</button>
+          ${o.status !== 'Concluído' ? `<button class="btn-sm btn-done" data-action="order-done" data-id="${escapeHtml(o.id)}">Concluir</button>` : ''}
+          <button class="btn-sm btn-del" data-action="order-delete" data-id="${escapeHtml(o.id)}">Excluir</button>
         </td>
       </tr>`).join('')
     : '<tr><td colspan="6">Nenhum pedido encontrado.</td></tr>';
@@ -782,10 +820,10 @@ function renderCatalog() {
   tbody.innerHTML = catalog.length
     ? catalog.map((i) => `
       <tr>
-        <td>${i.name}</td>
-        <td>${i.duration || '-'}</td>
+        <td>${escapeHtml(i.name)}</td>
+        <td>${escapeHtml(i.duration || '-')}</td>
         <td>${formatBRL(i.price)}</td>
-        <td><button class="btn-sm btn-del" onclick="deleteCatalogItem('${i.id}')">Excluir</button></td>
+        <td><button class="btn-sm btn-del" data-action="catalog-delete" data-id="${escapeHtml(i.id)}">Excluir</button></td>
       </tr>`).join('')
     : '<tr><td colspan="4">Nenhum item cadastrado no catálogo.</td></tr>';
 }
@@ -795,12 +833,12 @@ function renderFinance() {
   tbody.innerHTML = transactions.length
     ? transactions.map((t) => `
       <tr>
-        <td>${formatDateTime(t.tx_date)}</td>
-        <td>${t.description}</td>
-        <td>${t.origin}</td>
+        <td>${escapeHtml(formatDateTime(t.tx_date))}</td>
+        <td>${escapeHtml(t.description)}</td>
+        <td>${escapeHtml(t.origin)}</td>
         <td class="${t.type === 'entrada' ? 'text-green' : 'text-red'}">${t.type === 'entrada' ? 'Entrada' : 'Saída'}</td>
         <td class="${t.type === 'entrada' ? 'text-green' : 'text-red'}">${t.type === 'entrada' ? '+' : '-'} ${formatBRL(t.amount)}</td>
-        <td><button class="btn-sm btn-del" onclick="deleteTransaction('${t.id}')">Excluir</button></td>
+        <td><button class="btn-sm btn-del" data-action="tx-delete" data-id="${escapeHtml(t.id)}">Excluir</button></td>
       </tr>`).join('')
     : '<tr><td colspan="6">Nenhuma movimentação financeira registrada.</td></tr>';
 }
