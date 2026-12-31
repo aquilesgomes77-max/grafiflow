@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Orbia" />
   <link rel="apple-touch-icon" href="/api/icon?nome=apple-touch-icon" />
   <link rel="icon" type="image/png" sizes="64x64" href="/api/icon?nome=favicon-64" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0" integrity="sha384-xPlYsSCG/gQjLwknZeAPdZpraBh7KIZ+GVbdBo3yzz8sCINvO7Kj215CUGYANena" crossorigin="anonymous"></script>
 </head>
 <body>
   <!-- TELA DE LOGIN / CADASTRO SAAS -->
@@ -66,8 +66,8 @@
 
       <form id="publicOrderForm" class="auth-form">
         <label class="field-label" for="pubClientName">Seus dados para entrega / contato</label>
-        <input type="text" id="pubClientName" placeholder="Seu nome completo" required />
-        <input type="text" id="pubClientPhone" placeholder="Seu WhatsApp (ex: 92999998888)" required />
+        <input type="text" id="pubClientName" placeholder="Seu nome completo" maxlength="120" autocomplete="name" required />
+        <input type="tel" id="pubClientPhone" placeholder="Seu WhatsApp (ex: 92999998888)" maxlength="20" autocomplete="tel" required />
 
         <label class="field-label" for="pubServiceSelect">Escolha o item ou serviço</label>
         <select id="pubServiceSelect" required></select>
@@ -75,7 +75,7 @@
         <label class="field-label" for="pubOrderDate">Data e horário desejado</label>
         <input type="datetime-local" id="pubOrderDate" required />
 
-        <input type="text" id="pubNotes" placeholder="Observações (endereço, ponto da carne, troco, detalhes)" />
+        <input type="text" id="pubNotes" placeholder="Observações (endereço, ponto da carne, troco, detalhes)" maxlength="500" />
         <button type="submit" class="btn-primary btn-lg">Confirmar Pedido Agora</button>
       </form>
       <p id="publicFeedback" class="auth-feedback"></p>

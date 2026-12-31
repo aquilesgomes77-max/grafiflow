@@ -666,6 +666,10 @@ body {
   border-radius: 50%;
 }
 
+.legend-dot-green { background: #22c55e; }
+.legend-dot-blue { background: #38bdf8; }
+.legend-dot-orange { background: #f97316; }
+
 .activity-list {
   display: flex;
   flex-direction: column;
