@@ -31,8 +31,18 @@ function getUrlParams() {
 const urlParams = getUrlParams();
 const isPublicPortal = urlParams.get('portal') === 'cliente' && Boolean(urlParams.get('loja'));
 
+// Link de recuperação de senha do Supabase: volta com type=recovery no hash
+// (fluxo implícito) ou ?code= (PKCE). Nunca na vitrine pública do cliente.
+function isPasswordRecoveryLink() {
+  if (isPublicPortal) return false;
+  const hash = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+  const search = new URLSearchParams(window.location.search || '');
+  return hash.get('type') === 'recovery' || search.get('type') === 'recovery';
+}
+let passwordRecoveryActive = isPasswordRecoveryLink();
+
 function showScreen(screenId) {
-  ['authScreen', 'publicPortalScreen', 'appContainer'].forEach((id) => {
+  ['authScreen', 'recoveryScreen', 'publicPortalScreen', 'appContainer'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.classList.toggle('hidden', id !== screenId);
   });
@@ -207,6 +217,54 @@ document.getElementById('btnGoogleLogin')?.addEventListener('click', async () =>
     options: { redirectTo: `${window.location.origin}${window.location.pathname}` }
   });
   if (error) feedback.textContent = `Erro no Google: ${error.message}`;
+});
+
+// ESQUECI MINHA SENHA (e-mail de recuperação via Supabase)
+document.getElementById('btnForgotPassword')?.addEventListener('click', async () => {
+  const email = document.getElementById('authEmail').value.trim();
+  const feedback = document.getElementById('authFeedback');
+  if (!email) {
+    feedback.textContent = 'Digite seu e-mail no campo acima e toque em "Esqueci minha senha" de novo.';
+    document.getElementById('authEmail').focus();
+    return;
+  }
+  feedback.textContent = 'Enviando...';
+  const { error } = await sb.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}${window.location.pathname}`
+  });
+  if (error) {
+    // Não revelar se a conta existe; só orientar a tentar de novo.
+    feedback.textContent = 'Não foi possível enviar agora. Confira o e-mail e tente de novo em alguns minutos.';
+    return;
+  }
+  feedback.textContent = 'Se o e-mail estiver cadastrado, enviamos o link de recuperação. Confira sua caixa de entrada e o spam.';
+});
+
+// DEFINIR NOVA SENHA (após clicar no link do e-mail)
+document.getElementById('recoveryForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const password = document.getElementById('recoveryPassword').value;
+  const confirm = document.getElementById('recoveryPasswordConfirm').value;
+  const feedback = document.getElementById('recoveryFeedback');
+  if (password.length < 6) {
+    feedback.textContent = 'A nova senha precisa ter pelo menos 6 caracteres.';
+    return;
+  }
+  if (password !== confirm) {
+    feedback.textContent = 'As senhas não conferem. Digite a mesma senha nos dois campos.';
+    return;
+  }
+  feedback.textContent = 'Salvando nova senha...';
+  const { data, error } = await sb.auth.updateUser({ password });
+  if (error) {
+    feedback.textContent = 'Não foi possível salvar. O link pode ter expirado — peça um novo em "Esqueci minha senha" na tela de login.';
+    return;
+  }
+  passwordRecoveryActive = false;
+  history.replaceState(null, '', `${window.location.origin}${window.location.pathname}`);
+  currentUser = data.user;
+  showToast('Senha alterada com sucesso!');
+  await loadMerchantWorkspace();
 });
 
 document.getElementById('btnLogout').addEventListener('click', async () => {
@@ -852,21 +910,31 @@ function renderFinance() {
       return;
     }
 
-    const { data: { session } } = await sb.auth.getSession();
-    if (session?.user) {
-      currentUser = session.user;
-      await loadMerchantWorkspace();
-    } else {
-      showScreen('authScreen');
-    }
-
     sb.auth.onAuthStateChange(async (event, authSession) => {
       if (isPublicPortal) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        passwordRecoveryActive = true;
+        showScreen('recoveryScreen');
+        return;
+      }
+      if (passwordRecoveryActive) return;
       if (event === 'SIGNED_IN' && authSession?.user && !currentStore) {
         currentUser = authSession.user;
         await loadMerchantWorkspace();
       }
     });
+
+    const { data: { session } } = await sb.auth.getSession();
+    if (passwordRecoveryActive) {
+      // Chegou pelo link do e-mail: definir nova senha antes de abrir o painel.
+      if (session?.user) currentUser = session.user;
+      showScreen('recoveryScreen');
+    } else if (session?.user) {
+      currentUser = session.user;
+      await loadMerchantWorkspace();
+    } else {
+      showScreen('authScreen');
+    }
   } catch (err) {
     console.error('Erro na inicialização:', err);
     showScreen('authScreen');
