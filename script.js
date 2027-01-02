@@ -442,39 +442,64 @@ async function initPublicPortal(storeId) {
 
   const { data: items } = await sb.from('catalog_items').select('id,name,price').eq('store_id', storeId);
   const select = document.getElementById('pubServiceSelect');
+  // O preço aparece só para exibição. Quem define nome e preço do pedido é o
+  // servidor (função criar_pedido_publico), a partir do id do item — nada de
+  // preço/status vindos do navegador.
   select.innerHTML = (items || []).length
-    ? items.map((i) => `<option value="${escapeHtml(i.id)}" data-name="${escapeHtml(i.name)}" data-price="${escapeHtml(i.price)}">${escapeHtml(i.name)} — ${formatBRL(i.price)}</option>`).join('')
-    : '<option value="" data-name="Atendimento Geral" data-price="0">Atendimento Geral (A combinar)</option>';
+    ? items.map((i) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)} — ${formatBRL(i.price)}</option>`).join('')
+    : '<option value="">Atendimento Geral (A combinar)</option>';
 
   const form = document.getElementById('publicOrderForm');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const opt = select.options[select.selectedIndex];
+    const feedback = document.getElementById('publicFeedback');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const itemId = select.value;
     const clientName = document.getElementById('pubClientName').value.trim();
     const clientPhone = document.getElementById('pubClientPhone').value.replace(/\D/g, '');
     const notes = document.getElementById('pubNotes').value.trim();
-    if (clientName.length > 120 || clientPhone.length > 15 || notes.length > 500) {
-      document.getElementById('publicFeedback').textContent =
-        'Confira os dados: nome até 120 caracteres, WhatsApp até 15 dígitos e observações até 500 caracteres.';
+    const orderDate = document.getElementById('pubOrderDate').value;
+    if (clientName.length < 2 || clientName.length > 120 ||
+        clientPhone.length < 10 || clientPhone.length > 15 ||
+        notes.length > 500 || !orderDate) {
+      feedback.textContent =
+        'Confira os dados: nome, WhatsApp com DDD, data/horário e observações até 500 caracteres.';
       return;
     }
-    const serviceLabel = notes ? `${opt.dataset.name} — Obs: ${notes}` : opt.dataset.name;
 
-    const { error } = await sb.from('orders').insert({
-      store_id: storeId,
-      client: clientName,
-      phone: clientPhone,
-      service: serviceLabel,
-      order_date: document.getElementById('pubOrderDate').value,
-      price: parseFloat(opt.dataset.price) || 0,
-      status: 'Pendente',
-      origin: 'Link do Cliente'
-    });
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const { data, error } = await sb.rpc('criar_pedido_publico', {
+        p_store_id: storeId,
+        p_cliente_nome: clientName,
+        p_cliente_telefone: clientPhone,
+        p_observacao: notes || null,
+        p_data_pedido: orderDate,
+        p_itens: itemId ? [{ item_id: itemId, quantidade: 1 }] : []
+      });
 
-    document.getElementById('publicFeedback').textContent = error
-      ? `Erro ao enviar pedido: ${error.message}`
-      : 'Pedido enviado com sucesso! Em breve a loja confirmará no seu WhatsApp.';
-    if (!error) form.reset();
+      if (error) {
+        const msg = String(error.message || '');
+        feedback.textContent = msg.includes('muitos pedidos')
+          ? 'Você já enviou alguns pedidos há pouco. Aguarde alguns minutos e tente de novo.'
+          : msg.includes('item')
+            ? 'Esse item não está mais disponível. Atualize a página e escolha outro.'
+            : msg.includes('loja')
+              ? 'Loja não encontrada. Confira o link e tente de novo.'
+              : 'Não foi possível enviar o pedido agora. Confira os dados e tente novamente.';
+        return;
+      }
+
+      const total = Number(data && data.total);
+      feedback.textContent = total > 0
+        ? `Pedido enviado com sucesso! Valor: ${formatBRL(total)}. Em breve a loja confirmará no seu WhatsApp.`
+        : 'Pedido enviado com sucesso! Em breve a loja confirmará no seu WhatsApp.';
+      form.reset();
+    } catch {
+      feedback.textContent = 'Não foi possível enviar o pedido agora. Verifique sua conexão e tente novamente.';
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
   });
 }
 
