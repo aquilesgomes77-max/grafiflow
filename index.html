@@ -40,6 +40,7 @@
           <button type="submit" id="btnLogin" class="btn-primary">Entrar no Painel</button>
           <button type="button" id="btnRegister" class="btn-secondary">Criar Nova Conta</button>
         </div>
+        <button type="button" id="btnForgotPassword" class="auth-link-btn">Esqueci minha senha</button>
 
         <div class="auth-divider"><span>ou</span></div>
 
@@ -49,6 +50,26 @@
         </button>
       </form>
       <p id="authFeedback" class="auth-feedback"></p>
+    </div>
+  </div>
+
+  <!-- TELA DE RECUPERAÇÃO DE SENHA (LINK DO E-MAIL) -->
+  <div id="recoveryScreen" class="auth-wrapper hidden">
+    <div class="auth-card">
+      <div class="brand auth-brand">
+        <div class="brand-badge">OR</div>
+        <div>
+          <h1>Orbia</h1>
+          <span>Definir nova senha</span>
+        </div>
+      </div>
+      <p class="auth-desc">Você chegou pelo link de recuperação. Escolha uma nova senha para a sua conta.</p>
+      <form id="recoveryForm" class="auth-form">
+        <input type="password" id="recoveryPassword" placeholder="Nova senha (mínimo 6 caracteres)" minlength="6" autocomplete="new-password" required />
+        <input type="password" id="recoveryPasswordConfirm" placeholder="Repita a nova senha" minlength="6" autocomplete="new-password" required />
+        <button type="submit" id="btnSaveNewPassword" class="btn-primary">Salvar nova senha</button>
+      </form>
+      <p id="recoveryFeedback" class="auth-feedback"></p>
     </div>
   </div>
 

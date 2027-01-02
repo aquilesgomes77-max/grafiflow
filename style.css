@@ -1147,3 +1147,20 @@ th {
 @media (max-width: 560px) {
   .orbia-instalar { flex-wrap: wrap; justify-content: center; text-align: center; }
 }
+
+/* Link "Esqueci minha senha" na tela de login */
+.auth-link-btn {
+  align-self: center;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 4px 8px;
+  -webkit-tap-highlight-color: transparent;
+}
+.auth-link-btn:hover,
+.auth-link-btn:focus-visible {
+  color: #f8fafc;
+}
